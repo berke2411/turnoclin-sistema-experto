@@ -1,0 +1,4 @@
+pyswip>=0.3.3
+streamlit>=1.40
+matplotlib
+networkx

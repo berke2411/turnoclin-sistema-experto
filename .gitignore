@@ -1,0 +1,18 @@
+# Python
+__pycache__/
+*.pyc
+
+# Base de datos local con los pacientes y turnos de cada instalacion (datos personales)
+datos/
+
+# Editores y sistema
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Graficos y diagramas que genera el propio programa (complejidad.py, diagramas.py y la pantalla de sedes)
+assets/
+
+# Carpeta que genera sola la extension GitHub Copilot de VS Code, no es parte del trabajo
+.github/
