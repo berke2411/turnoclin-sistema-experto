@@ -378,7 +378,7 @@ elif seccion == "en bloque":
                     asignados = sorted((t for t in kb.turnos() if t["id"] in ids),
                                        key=lambda t: (DIAS.index(t["dia"]), t["ini"]))
                     v = kb.verificar()
-                    sano = not v["conflictos"] and not v["violaciones"]
+                    sano = not v["conflictos"] and not v["violaciones"] and v["mt"]["coincide"]
                     st.markdown(f'<div class="hecho">Listo, los {len(ss.lote)} pedidos quedaron acomodados.</div>', unsafe_allow_html=True)
                     st.markdown('<div class="lineas">' + "".join(
                         f'<div><b>{DIA_BONITO[t["dia"]]} {hhmm(t["ini"])}</b>  {html.escape(PACIENTES[t["pac"]]["nombre"])}  '

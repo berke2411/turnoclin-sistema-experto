@@ -17,7 +17,7 @@ Trabajo final de Algorítmica y lógica computacional, UCA. AlgLog_Final_SisExpB
 ## Uso
 
     python -m streamlit run app.py                         la aplicación, con perfil paciente o administración
-    python tests.py             86 pruebas automáticas
+    python tests.py             102 pruebas automáticas
     python complejidad.py       mediciones y gráficos de complejidad (se guardan en la carpeta assets, que se crea sola)
     python diagramas.py         diagramas de autómatas y máquina de Turing (necesita Graphviz)
 
@@ -37,11 +37,11 @@ DNI 30111001 a 30111008. Un producto real necesita autenticación de verdad, con
 | Archivo | Qué contiene |
 |---|---|
 | turnoclin.pl | Base de conocimiento en Prolog. Hechos, reglas, explicación de rechazos, verificador, backtracking, viajante |
-| engine.py | Puente Python a Prolog con PySwip. Un solo hilo para todas las consultas |
+| engine.py | Puente Python a Prolog con PySwip. Un solo hilo para todas las consultas. Verificación cruzada con la máquina de Turing |
 | bot.py | AFD que interpreta los mensajes en cualquier orden, recuerda lo ya dicho y explica qué le falta |
 | datos.py | Base SQLite con pacientes y turnos, y validación de lo que escribe el usuario |
-| turing.py | Máquina de Turing que decide si un rango horario es válido |
-| complejidad.py | Mediciones de coloreo de grafos y viajante, con gráficos |
+| turing.py | Máquina de Turing que decide a < b. El motor la usa para validar el horario de cada turno antes de consultar a Prolog y para repetir la detección de choques de la agenda final |
+| complejidad.py | Mediciones de coloreo de grafos, viajante y pedidos imposibles, con gráficos |
 | diagramas.py | Genera los diagramas a partir del código real |
 | app.py | La aplicación con dos perfiles. Interfaz de producto sin referencias técnicas |
 | estilo.py | Estilo visual compartido |

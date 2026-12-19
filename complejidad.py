@@ -20,6 +20,11 @@ PARTE B  Rotacion entre sedes es el problema del viajante (TSP)
       Held-Karp      O(n^2 2^n)   programacion dinamica
       vecino cercano O(n^2)       heuristica, no siempre optima
 
+PARTE C  Pedidos imposibles y deteccion previa
+    Cuenta cuantas listas aleatorias de pedidos no se pueden acomodar con el backtracking directo,
+    por que, y cuantas se acomodan sin retroceder cuando antes se descartan los pedidos imposibles.
+    Usa el motor Prolog de verdad, por eso necesita SWI-Prolog.
+
 Uso  python complejidad.py   (genera assets/*.png y assets/resultados.json)
 
 Librerias que hay que instalar (una sola vez)
@@ -216,6 +221,42 @@ def parte_b(semilla=11):
 
 
 # =====================================================================
+# PARTE C  pedidos imposibles
+# =====================================================================
+def parte_c(semilla=5, limite=20000):
+    """Muestra aleatoria con semilla fija, para que el resultado se pueda repetir
+    sin_acomodar    de 100 listas de 2 a 5 pedidos (cualquier paciente con cualquier practica),
+                    cuantas no acomoda el backtracking directo
+    con_imposible   de esas, cuantas incluian un pedido sin cobertura
+    agotaron        de esas, cuantas llegaron al limite de nodos
+    sin_retroceder  de 60 listas de 3 a 9 pedidos con cobertura, cuantas se acomodan con la
+                    deteccion previa y sin retroceder, o sea con un nodo por pedido"""
+    from engine import DIAS, TurnoClin
+    kb = TurnoClin()
+    rng = random.Random(semilla)
+    todos = [(p["id"], q["id"]) for p in kb.pacientes() for q in kb.practicas()]
+    cubiertos = [x for x in todos if kb.cubre(*x)]
+    sin = imp = agot = 0
+    for _ in range(100):
+        lista = [rng.choice(todos) for _ in range(rng.randint(2, 5))]
+        kb.reiniciar()
+        r = kb.lote(lista, DIAS, limite=limite, validar=False)
+        if r["estado"] != "ok":
+            sin += 1
+            imp += any(not kb.cubre(*x) for x in lista)
+            agot += r["estado"] == "limite"
+    directo = 0
+    for _ in range(60):
+        lista = [rng.choice(cubiertos) for _ in range(rng.randint(3, 9))]
+        kb.reiniciar()
+        r = kb.lote(lista, DIAS)
+        directo += r["estado"] == "ok" and r["nodos"] == len(lista)
+    kb.reiniciar()
+    return {"semilla": semilla, "limite_nodos": limite, "listas": 100, "sin_acomodar": sin,
+            "con_imposible": imp, "agotaron_limite": agot, "listas_con_solucion": 60, "sin_retroceder": directo}
+
+
+# =====================================================================
 # graficos
 # =====================================================================
 def graficar(a, b):
@@ -269,10 +310,11 @@ def graficar(a, b):
 
 if __name__ == "__main__":
     t0 = time.time()
-    a, b = parte_a(), parte_b()
+    a, b, c = parte_a(), parte_b(), parte_c()
     graficar(a, b)
-    (ASSETS / "resultados.json").write_text(json.dumps({"agenda": a, "tsp": b}, indent=1))
+    (ASSETS / "resultados.json").write_text(json.dumps({"agenda": a, "tsp": b, "imposibles": c}, indent=1))
     print(f"listo en {time.time() - t0:.1f} s")
+    print(c)
     for f in a[::3]:
         print(f)
     for f in b[::3]:

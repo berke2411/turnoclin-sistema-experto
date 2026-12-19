@@ -248,8 +248,6 @@ verificar([Conf, Viol]) :-
     findall([T1, T2, R], conflicto(T1, T2, R), Conf),
     findall([Id, M], violacion(Id, M), Viol).
 
-agenda_valida :- verificar([[], []]).
-
 % ---------------------------------------------------------------------
 % 7. ASIGNACION DE UN LOTE DE PEDIDOS  (backtracking, problema NP)
 %    lote(+Pedidos, +Dias, +Limite, -Res)
@@ -329,8 +327,6 @@ sede(oeste,   'Sede Oeste').
 sede(este,    'Sede Este').
 sede(costa,   'Sede Costa').
 
-base(central).
-
 % dist(A,B,Minutos) simetrica
 dist(central, norte, 25).  dist(central, sur,   30).
 dist(central, oeste, 20).  dist(central, este,  35).
@@ -359,9 +355,6 @@ mejor_ruta(Origen, Sedes, Ruta, Costo) :-
             append([[Origen], P, [Origen]], R),
             costo_ruta(R, C) ),
         min(Costo, Ruta)).
-
-ruta_prof(Prof, Ruta, Costo) :-
-    base(B), rota(Prof, Sedes), mejor_ruta(B, Sedes, Ruta, Costo).
 
 % ---------------------------------------------------------------------
 % 9. UTILIDADES

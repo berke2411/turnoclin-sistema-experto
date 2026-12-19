@@ -48,13 +48,13 @@ def afd_bot():
         agrupado[(s, t)].append(c)
     estados = sorted({s for s, _ in bot.DELTA} | set(bot.DELTA.values()))
     src = _cabecera()
-    src += f'start [shape=point, width=0.12, color="{ARCILLA}"]; start -> q0;\n'
+    src += f'start [shape=none, label="", width=0, height=0]; start -> q0 [label="Inicio"];\n'
     for e in estados:
         if e in bot.FINALES:
             src += f'{e} [shape=doublecircle, color="{MUSGO}", penwidth=2];\n'
     for (s, t), cs in agrupado.items():
         src += f'{s} -> {t} [label="{chr(10).join(sorted(cs))}"];\n'
-    src += f'g -> q0 [style=dashed, label="igual que q0", color="{ARENA}"];\n}}'
+    src += "}"
     _dot(src, "afd_bot.png")
 
 
@@ -63,7 +63,7 @@ def afd_turno(kb):
     estados = {f["A"] for f in filas} | {f["B"] for f in filas}
     finales = {e for e in estados if not any(f["A"] == e for f in filas)}
     src = _cabecera()
-    src += f'start [shape=point, width=0.12, color="{ARCILLA}"]; start -> solicitado;\n'
+    src += f'start [shape=none, label="", width=0, height=0]; start -> solicitado [label="Inicio"];\n'
     for e in estados:
         if e in finales:
             src += f'{e} [shape=doublecircle, color="{MUSGO}", penwidth=2];\n'
@@ -80,7 +80,7 @@ def mt():
     for (q, a), (q2, w, m) in turing.DELTA.items():
         agrupado[(q, q2)].append(f"{a} → {w}, {m}")
     src = _cabecera()
-    src += f'start [shape=point, width=0.12, color="{ARCILLA}"]; start -> q0;\n'
+    src += f'start [shape=none, label="", width=0, height=0]; start -> q0 [label="Inicio"];\n'
     src += f'qa [shape=doublecircle, color="{MUSGO}", penwidth=2]; qr [shape=doublecircle, color="{ARCILLA}", penwidth=2];\n'
     for (q, q2), ls in agrupado.items():
         src += f'{q} -> {q2} [label="{chr(10).join(ls)}"];\n'

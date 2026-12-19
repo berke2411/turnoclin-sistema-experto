@@ -16,7 +16,9 @@ AFD de comprension  M = (Q, S, d, q0, F)
      Los estados de pedido recuerdan QUE DATOS llegaron entre practica (p),
      dia (d) y hora (h), en cualquier orden. Son 8 estados
          s  sp  sd  sh  spd  sph  sdh  spdh
-     Un dato repetido, por ejemplo dos dias, lleva al estado muerto.
+     Son 17 estados explicitos. El estado muerto qm, que completa Q hasta 18 y hace que
+     delta sea total, queda implicito. En el codigo se llama "muerto" y se alcanza cuando
+     DELTA no tiene la transicion. Un dato repetido, por ejemplo dos dias, lleva a el.
 
   F  sp spd spdh c2 k2 v1 v2 h g
      Los estados que no son finales y no son muertos significan que el pedido
@@ -104,6 +106,7 @@ MOTIVOS = {
     "paciente_ocupado":    "el paciente ya tiene otro turno a esa hora",
     "sin_sala":            "no queda sala libre del tipo que hace falta",
     "sin_equipo":          "el equipo necesario está ocupado a esa hora",
+    "horario_invalido":    "los turnos se dan en horarios que terminan en 0 o en 5",
     "desconocido":         "no se pudo determinar el motivo",
 }
 
@@ -436,8 +439,13 @@ def responder(kb: TurnoClin, texto: str, paciente: str, contexto=None, voz="paci
                 out["texto"] = (f"Listo, quedó el turno {r['id']} con {nombres[prof]} el {NOMBRE_DIA[dia]} "
                                 f"a las {hhmm(ini)} en {r['sala'].replace('_', ' ')}.")
                 return out
+            if r["motivo"] == "horario_invalido":        # no depende del profesional, se dice una sola vez
+                motivos_ = None
+                break
             motivos_.append((prof, MOTIVOS_VOZ[r["motivo"]]))
-        if len(motivos_) == 1:
+        if motivos_ is None:
+            out["texto"] = f"El {NOMBRE_DIA[dia]} a las {hhmm(ini)} no se puede porque {MOTIVOS_VOZ['horario_invalido']}."
+        elif len(motivos_) == 1:
             p, m = motivos_[0]
             out["texto"] = f"El {NOMBRE_DIA[dia]} a las {hhmm(ini)} no se puede con {nombres[p]} porque {m}."
         else:

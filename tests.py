@@ -8,7 +8,6 @@ Librerias que hay que instalar (una sola vez)
     Fuera de Python  SWI-Prolog 9 de 64 bits instalado y en el PATH
 """
 import itertools
-import math
 import random
 
 import bot
@@ -108,6 +107,49 @@ chequear(kb.mejor_ruta("central", sedes)["costo"] == mejor, "TSP de Prolog coinc
 # 7. maquina de Turing contra la definicion
 chequear(all(turing.ejecutar(a, b)[0] == (a < b) for a in range(12) for b in range(12)), "MT decide a menor que b")
 chequear(turing.turnos_se_solapan(480, 540, 510, 570) and not turing.turnos_se_solapan(480, 510, 510, 540), "MT detecta solapamientos")
+chequear([turing.ejecutar(a, b)[1] for a, b in [(1, 2), (3, 5), (5, 3), (4, 4)]] == [10, 44, 58, 70], "MT cuenta los pasos que cita el informe")
+chequear(all(turing.ejecutar(a, b, max_pasos=10 ** 9)[1] <= 2 * (a + b + 2) ** 2 for a in range(40) for b in range(40)),
+         "MT nunca supera el limite de pasos que usa por defecto")
+
+# 7b. la MT con horarios reales. Las practicas de 45 minutos exigen franjas de 5 minutos
+chequear(turing.turnos_se_solapan(480, 525, 510, 540), "MT detecta solapamiento con practica de 45 minutos")
+chequear(not turing.turnos_se_solapan(480, 525, 525, 570), "MT no marca choque si un turno empieza cuando otro termina")
+chequear(turing.rango_valido(480, 540) and not turing.rango_valido(540, 540) and not turing.rango_valido(540, 480), "MT valida rangos horarios")
+chequear(turing.ejecutar(24, 33)[0] and turing.rango_valido(600, 645) and not turing.rango_valido(645, 600), "MT valida un rango a media manana con base fija")
+chequear(all(turing.turnos_se_solapan(a, a + d1, b, b + d2) == (a < b + d2 and b < a + d1)
+            for a in (480, 510, 540) for b in (480, 495, 525, 600) for d1 in (30, 40, 45) for d2 in (30, 40, 45)),
+         "MT coincide con la regla de solapamiento en todas las duraciones reales")
+try:
+    turing.rango_valido(481, 540)
+    chequear(False, "MT rechaza horarios fuera de la franja")
+except ValueError:
+    chequear(True, "MT rechaza horarios fuera de la franja")
+
+# 7c. verificacion cruzada Prolog contra MT sobre la agenda final
+kb.reiniciar()
+chequear(kb.verificar()["mt"]["coincide"], "verificacion cruzada con agenda vacia")
+res = kb.lote([("p01", "consulta_cardio"), ("p02", "ecocardiograma"), ("p03", "consulta_trauma"), ("p04", "ecografia_abdominal")], DIAS)
+v = kb.verificar()
+chequear(res["estado"] == "ok" and v["conflictos"] == [] and v["mt"]["coincide"], "lote sin choques coincide en Prolog y MT")
+# choques fabricados con restaurar/9, para que ambas verificaciones vean los mismos
+kb.reiniciar()
+kb._una("restaurar(1,p01,dr_sosa,ecocardiograma,lunes,480,sala_eco_1,ecografo,confirmado)")
+kb._una("restaurar(2,p02,dr_sosa,consulta_cardio,lunes,510,consultorio_1,ninguno,confirmado)")
+kb._una("restaurar(3,p03,dra_cruz,ecografia_abdominal,lunes,525,sala_eco_1,ecografo,confirmado)")
+v = kb.verificar()
+chequear(len(v["conflictos"]) >= 2 and v["mt"]["coincide"], "choques fabricados detectados igual por Prolog y MT")
+# 7d. horarios que no caen en una franja o que quedan muy tarde no rompen el motor ni el chat
+kb.reiniciar()
+chequear(kb.agendar("p01", "dr_garcia", "consulta_cardio", "lunes", 487) == {"ok": False, "motivo": "horario_invalido"}
+         and kb.turnos() == [], "un horario fuera de la franja de 5 minutos se rechaza sin romper")
+chequear(kb.agendar("p01", "dr_garcia", "consulta_cardio", "lunes", 1435) == {"ok": False, "motivo": "fuera_de_horario"},
+         "un horario muy tarde llega a Prolog y se rechaza por fuera de horario")
+chequear(turing.rango_valido(1435, 1465), "MT valida un rango de fin de jornada sin quedarse corta de pasos")
+r = bot.responder(kb, "quiero cardiologia martes 10.07", "p01")
+chequear("terminan en 0 o en 5" in r["texto"] and kb.turnos() == [], "el chat explica que el horario debe terminar en 0 o en 5")
+r = bot.responder(kb, "quiero kinesiologia martes 10.07", "p01")
+chequear(r["texto"].count("porque") == 1, "con dos profesionales posibles el motivo se dice una sola vez")
+kb.reiniciar()
 
 # 8. AFD del bot
 for frase, esperado in [("quiero cardiologia martes 10.30", "agendar"), ("horarios de kinesiologia", "proponer"),
@@ -120,7 +162,7 @@ for frase, esperado in [("quiero cardiologia martes 10.30", "agendar"), ("horari
 
 # 9. el texto que ve la persona no usa punto y coma, dos puntos ni guiones largos
 kb.reiniciar()
-frases = ["hola", "quiero cardiologia martes 10.30", "quiero cardiologia lunes 8", "quiero cardiologia lunes 8",
+frases = ["hola", "quiero cardiologia martes 10.30", "quiero cardiologia lunes 8", "quiero cardiologia martes 10.07",
           "ecocardiograma lunes 9", "horarios de kinesiologia", "cancelar turno 1", "agenda del lunes", "blabla",
           "cancelar", "quiero oftalmologia", "cardiologia martes lunes", "turno el martes a las 10", "cardiologia 10"]
 for f in frases:

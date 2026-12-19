@@ -7,12 +7,19 @@ Requisitos (instalar una sola vez)
     2. python -m pip install -r requirements.txt   (pyswip, streamlit, matplotlib, networkx)
     3. Para regenerar los diagramas (opcional) el programa Graphviz (comando dot)
 
+Maquina de Turing
+    turing.py se usa en los bordes y nunca dentro del backtracking, porque cuesta O(n^2)
+    por comparacion. agendar() valida con ella el rango de cada turno y verificar() repite
+    con ella la deteccion de choques de la agenda final, como segunda comprobacion
+    independiente de la que hace Prolog.
+
 Decision de diseno
     PySwip no es seguro entre hilos, y Streamlit ejecuta cada sesion en un hilo
     distinto. Por eso TODAS las llamadas a Prolog pasan por un unico hilo
     trabajador (ThreadPoolExecutor de un solo worker). Asi el motor Prolog
     vive y se usa siempre desde el mismo hilo.
 """
+import itertools
 import re
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -21,6 +28,7 @@ from pathlib import Path
 from pyswip import Prolog
 
 import datos
+import turing
 
 BASE = Path(__file__).resolve().parent
 DIAS = ["lunes", "martes", "miercoles", "jueves", "viernes"]
@@ -160,8 +168,23 @@ class TurnoClin:
         r = self._una(f"proponer({atomo(pac)},{atomo(pr)},[{lista}],{int(n)},Ops)")
         return [{"prof": o[0], "dia": o[1], "ini": o[2]} for o in (r["Ops"] if r else [])]
 
+    def _tiempos(self):
+        """Duracion de cada practica y minutos de limpieza, leidos una vez de Prolog"""
+        if not hasattr(self, "_dur"):
+            self._dur = {p["id"]: p["dur"] for p in self.practicas()}
+            self._limpieza = self._una("limpieza(L)")["L"]
+            self._base = self._una("inicio_jornada(B)")["B"]
+        return self._dur, self._limpieza
+
     def agendar(self, pac, prof, pr, dia, ini):
-        r = self._una(f"agendar({atomo(pac)},{atomo(prof)},{atomo(pr)},{atomo(dia)},{int(ini)},Res)")
+        """Intenta dar el turno. Devuelve {"ok": True, ...} o {"ok": False, "motivo": ...}.
+        Antes de consultar a Prolog, la maquina de Turing controla que el horario caiga en una franja
+        de 5 minutos y que el rango tenga sentido. Si no, rechaza con el motivo horario_invalido"""
+        dur, _ = self._tiempos()
+        ini = int(ini)
+        if ini % turing.PASO or not turing.rango_valido(ini, ini + dur[atomo(pr)], base=min(self._base, ini)):
+            return {"ok": False, "motivo": "horario_invalido"}
+        r = self._una(f"agendar({atomo(pac)},{atomo(prof)},{atomo(pr)},{atomo(dia)},{ini},Res)")
         res = r["Res"]
         if res[0] == "ok":
             self._guardar()
@@ -182,13 +205,44 @@ class TurnoClin:
         claves = ["id", "pac", "prof", "pr", "dia", "ini", "sala", "equipo", "estado"]
         return [dict(zip(claves, fila)) for fila in r["L"]]
 
-    def verificar(self):
-        """Verificador polinomial. Devuelve conflictos y violaciones y el tiempo en segundos"""
+    def verificar(self, con_mt=True):
+        """Verificador polinomial. Devuelve conflictos y violaciones y el tiempo en segundos.
+        Con con_mt=True repite la deteccion de choques con la maquina de Turing y agrega la
+        clave "mt" con {"coincide", "pares", "segundos"}"""
         t0 = time.perf_counter()
         r = self._una("verificar(Res)")
         dt = time.perf_counter() - t0
         conf, viol = r["Res"]
-        return {"conflictos": conf, "violaciones": viol, "segundos": dt}
+        out = {"conflictos": conf, "violaciones": viol, "segundos": dt}
+        if con_mt:
+            out["mt"] = self._choques_mt(conf)
+        return out
+
+    def _choques_mt(self, conflictos_prolog):
+        """Mismos choques que conflicto/3 de Prolog, pero decididos por la maquina de Turing.
+        Solo se comparan los pares que comparten dia y algun recurso, no todos contra todos"""
+        t0 = time.perf_counter()
+        dur, limp = self._tiempos()
+        ts = [t for t in self.turnos() if t["estado"] not in ("cancelado", "ausente")]
+        hallados, pares = set(), 0
+        for a, b in itertools.combinations(sorted(ts, key=lambda t: t["id"]), 2):
+            if a["dia"] != b["dia"]:
+                continue
+            ra, rb = a["ini"] + dur[a["pr"]], b["ini"] + dur[b["pr"]]
+            comparten = [("profesional", a["prof"], a["ini"], ra, b["ini"], rb) if a["prof"] == b["prof"] else None,
+                         ("paciente", a["pac"], a["ini"], ra, b["ini"], rb) if a["pac"] == b["pac"] else None,
+                         ("sala", a["sala"], a["ini"], ra + limp, b["ini"], rb + limp) if a["sala"] == b["sala"] else None,
+                         ("equipo", a["equipo"], a["ini"], ra + limp, b["ini"], rb + limp)
+                         if a["equipo"] == b["equipo"] and a["equipo"] != "ninguno" else None]
+            for c in comparten:
+                if c is None:
+                    continue
+                pares += 1
+                tipo, quien, i1, f1, i2, f2 = c
+                if turing.turnos_se_solapan(i1, f1, i2, f2):
+                    hallados.add((a["id"], b["id"], tipo, quien))
+        prolog = {(c[0], c[1], c[2][0], c[2][1]) for c in conflictos_prolog}
+        return {"coincide": hallados == prolog, "pares": pares, "segundos": time.perf_counter() - t0}
 
     def reiniciar(self):
         self._una("reiniciar")
